@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trading Journal Pro - Analytics</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.4.3/echarts.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+    <script src="https://unpkg.com/splitting@1.0.6/dist/splitting.css"></script>
+    <script src="https://unpkg.com/splitting@1.0.6/dist/splitting.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #1a2332;
+            --secondary: #d4af37;
+            --tertiary: #64748b;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --error: #ef4444;
+            --background: #fafafa;
+        }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #fafafa 0%, #f1f5f9 100%);
+            min-height: 100vh;
+        }
+        
+        .font-mono { font-family: 'JetBrains Mono', monospace; }
+        .font-display { font-family: 'Playfair Display', serif; }
+        
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .nav-link {
+            position: relative;
+            transition: all 0.3s ease;
+        }
+        
+        .nav-link::after {
+            content: '';
+            position: absolute;
+            bottom: -2px;
+            left: 0;
+            width: 0;
+            height: 2px;
+            background: var(--secondary);
+            transition: width 0.3s ease;
+        }
+        
+        .nav-link:hover::after {
+            width: 100%;
+        }
+        
+        .metric-card {
+            transition: all 0.3s ease;
+            transform-style: preserve-3d;
+        }
+        
+        .metric-card:hover {
+            transform: translateY(-5px) rotateX(5deg);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+        }
+        
+        .chart-container {
+            height: 400px;
+            width: 100%;
+        }
+        
+        .small-chart {
+            height: 250px;
+            width: 100%;
+        }
+        
+        .performance-indicator {
+            width: 100%;
+            height: 8px;
+            background: #e5e7eb;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        
+        .performance-fill {
+            height: 100%;
+            transition: width 0.3s ease;
+        }
+        
+        .excellent { background: #10b981; }
+        .good { background: #84cc16; }
+        .average { background: #f59e0b; }
+        .poor { background: #ef4444; }
+        
+        .time-filter {
+            transition: all 0.3s ease;
+        }
+        
+        .time-filter.active {
+            background: var(--secondary);
+            color: white;
+        }
+        
+        .metric-trend {
+            display: inline-flex;
+            align-items: center;
+            font-size: 0.75rem;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.375rem;
+        }
+        
+        .trend-up {
+            background: #dcfce7;
+            color: #166534;
+        }
+        
+        .trend-down {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+        
+        .trend-neutral {
+            background: #f3f4f6;
+            color: #374151;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="bg-white shadow-lg sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center">
+                    <h1 class="text-2xl font-display font-bold text-gray-800">Trading Journal Pro</h1>
+                </div>
+                <div class="hidden md:block">
+                    <div class="ml-10 flex items-baseline space-x-8">
+                        <a href="index.html" class="nav-link text-gray-600 hover:text-yellow-600 font-medium">Dashboard</a>
+                        <a href="journal.html" class="nav-link text-gray-600 hover:text-yellow-600 font-medium">Journal</a>
+                        <a href="analytics.html" class="nav-link text-gray-800 hover:text-yellow-600 font-medium">Analytics</a>
+                        <a href="calculator.html" class="nav-link text-gray-600 hover:text-yellow-600 font-medium">Calculator</a>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <button id="export-analytics" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition-all duration-300">
+                        Export Report
+                    </button>
+                    <div class="relative">
+                        <img src="resources/user-avatar.jpg" alt="Profile" class="w-8 h-8 rounded-full">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-green-900 to-blue-900 text-white py-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center">
+                <h2 class="text-4xl font-display font-bold mb-4">Performance Analytics</h2>
+                <p class="text-xl text-green-100">Comprehensive trading performance analysis and insights</p>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Time Filter -->
+        <section class="mb-8">
+            <div class="flex flex-wrap gap-2 justify-center">
+                <button class="time-filter active px-4 py-2 rounded-lg border border-gray-300 font-medium" data-period="all">
+                    All Time
+                </button>
+                <button class="time-filter px-4 py-2 rounded-lg border border-gray-300 font-medium" data-period="month">
+                    This Month
+                </button>
+                <button class="time-filter px-4 py-2 rounded-lg border border-gray-300 font-medium" data-period="quarter">
+                    This Quarter
+                </button>
+                <button class="time-filter px-4 py-2 rounded-lg border border-gray-300 font-medium" data-period="year">
+                    This Year
+                </button>
+            </div>
+        </section>
+
+        <!-- Key Performance Metrics -->
+        <section class="mb-12">
+            <h3 class="text-2xl font-semibold text-gray-800 mb-6">Key Performance Indicators</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div class="metric-card glass-card rounded-xl p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <p class="text-sm text-gray-600 font-medium">Total Return</p>
+                            <p class="text-3xl font-mono font-bold text-green-600" id="total-return">+0.00%</p>
+                        </div>
+                        <div class="trend-up metric-trend">
+                            <svg class="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M3.293 9.707a1 1 0 010-1.414l6-6a1 1 0 011.414 0l6 6a1 1 0 01-1.414 1.414L11 5.414V17a1 1 0 11-2 0V5.414L4.707 9.707a1 1 0 01-1.414 0z" clip-rule="evenodd"></path>
+                            </svg>
+                            +12.5%
+                        </div>
+                    </div>
+                    <div class="performance-indicator">
+                        <div class="performance-fill excellent" style="width: 85%"></div>
+                    </div>
+                </div>
+                
+                <div class="metric-card glass-card rounded-xl p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <p class="text-sm text-gray-600 font-medium">Sharpe Ratio</p>
+                            <p class="text-3xl font-mono font-bold text-blue-600" id="sharpe-ratio">0.00</p>
+                        </div>
+                        <div class="trend-up metric-trend">
+                            <svg class="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M3.293 9.707a1 1 0 010-1.414l6-6a1 1 0 011.414 0l6 6a1 1 0 01-1.414 1.414L11 5.414V17a1 1 0 11-2 0V5.414L4.707 9.707a1 1 0 01-1.414 0z" clip-rule="evenodd"></path>
+                            </svg>
+                            +0.15
+                        </div>
+                    </div>
+                    <div class="performance-indicator">
+                        <div class="performance-fill good" style="width: 70%"></div>
+                    </div>
+                </div>
+                
+                <div class="metric-card glass-card rounded-xl p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <p class="text-sm text-gray-600 font-medium">Max Drawdown</p>
+                            <p class="text-3xl font-mono font-bold text-red-600" id="max-drawdown">0.00%</p>
+                        </div>
+                        <div class="trend-down metric-trend">
+                            <svg class="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M16.707 10.293a1 1 0 010 1.414l-6 6a1 1 0 01-1.414 0l-6-6a1 1 0 111.414-1.414L9 14.586V3a1 1 0 012 0v11.586l4.293-4.293a1 1 0 011.414 0z" clip-rule="evenodd"></path>
+                            </svg>
+                            -2.3%
+                        </div>
+                    </div>
+                    <div class="performance-indicator">
+                        <div class="performance-fill good" style="width: 75%"></div>
+                    </div>
+                </div>
+                
+                <div class="metric-card glass-card rounded-xl p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <p class="text-sm text-gray-600 font-medium">Expectancy</p>
+                            <p class="text-3xl font-mono font-bold text-purple-600" id="expectancy">$0</p>
+                        </div>
+                        <div class="trend-up metric-trend">
+                            <svg class="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M3.293 9.707a1 1 0 010-1.414l6-6a1 1 0 011.414 0l6 6a1 1 0 01-1.414 1.414L11 5.414V17a1 1 0 11-2 0V5.414L4.707 9.707a1 1 0 01-1.414 0z" clip-rule="evenodd"></path>
+                            </svg>
+                            +$15
+                        </div>
+                    </div>
+                    <div class="performance-indicator">
+                        <div class="performance-fill excellent" style="width: 90%"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Charts Section -->
+        <section class="mb-12">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- Equity Curve -->
+                <div class="glass-card rounded-xl p-6">
+                    <div class="flex justify-between items-center mb-6">
+                        <h4 class="text-xl font-semibold text-gray-800">Equity Curve</h4>
+                        <div class="flex items-center space-x-2">
+                            <div class="w-3 h-3 bg-yellow-500 rounded-full"></div>
+                            <span class="text-sm text-gray-600">Account Balance</span>
+                        </div>
+                    </div>
+                    <div id="equity-curve-chart" class="chart-container"></div>
+                </div>
+                
+                <!-- Monthly Performance -->
+                <div class="glass-card rounded-xl p-6">
+                    <div class="flex justify-between items-center mb-6">
+                        <h4 class="text-xl font-semibold text-gray-800">Monthly Performance</h4>
+                        <div class="flex items-center space-x-4">
+                            <div class="flex items-center space-x-2">
+                                <div class="w-3 h-3 bg-green-500 rounded-full"></div>
+                                <span class="text-sm text-gray-600">Profit</span>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <div class="w-3 h-3 bg-red-500 rounded-full"></div>
+                                <span class="text-sm text-gray-600">Loss</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="monthly-performance-chart" class="chart-container"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Detailed Analysis -->
+        <section class="mb-12">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <!-- Trade Distribution -->
+                <div class="glass-card rounded-xl p-6">
+                    <h4 class="text-xl font-semibold text-gray-800 mb-6">Trade Distribution</h4>
+                    <div id="trade-distribution-chart" class="small-chart"></div>
+                </div>
+                
+                <!-- Performance by Pair -->
+                <div class="glass-card rounded-xl p-6">
+                    <h4 class="text-xl font-semibold text-gray-800 mb-6">Performance by Pair</h4>
+                    <div id="pair-performance-chart" class="small-chart"></div>
+                </div>
+                
+                <!-- Risk Analysis -->
+                <div class="glass-card rounded-xl p-6">
+                    <h4 class="text-xl font-semibold text-gray-800 mb-6">Risk Analysis</h4>
+                    <div id="risk-analysis-chart" class="small-chart"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Advanced Metrics -->
+        <section class="mb-12">
+            <div class="glass-card rounded-xl p-8">
+                <h3 class="text-2xl font-semibold text-gray-800 mb-6">Advanced Performance Metrics</h3>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                    <!-- Win Rate Analysis -->
+                    <div>
+                        <h4 class="text-lg font-semibold text-gray-700 mb-4">Win Rate Analysis</h4>
+                        <div class="space-y-4">
+                            <div class="flex justify-between items-center">
+                                <span class="text-sm text-gray-600">Overall Win Rate</span>
+                                <span class="font-mono font-semibold text-green-600" id="overall-winrate">0%</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-sm text-gray-600">Long Trades</span>
+                                <span class="font-mono font-semibold text-blue-600" id="long-winrate">0%</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-sm text-gray-600">Short Trades</span>
+                                <span class="font-mono font-semibold text-purple-600" id="short-winrate">0%</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-sm text-gray-600">Best Month</span>
+                                <span class="font-mono font-semibold text-yellow-600" id="best-month-winrate">0%</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Risk Metrics -->
+                    <div>
+                        <h4 class="text-lg font-semibold text-gray-700 mb-4">Risk Metrics</h4>
+                        <div class="space-y-4">
+                            <div class="flex justify-between items-center">
+                                <span class="text-sm text-gray-600">Average Risk:Reward</span>
+                                <span class="font-mono font-semibold text-blue-600" id="avg-risk-reward">0:0</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-sm text-gray-600">Profit Factor</span>
+                                <span class="font-mono font-semibold text-green-600" id="profit-factor">0.00</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-sm text-gray-600">Recovery Factor</span>
+                                <span class="font-mono font-semibold text-purple-600" id="recovery-factor">0.00</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-sm text-gray-600">Risk of Ruin</span>
+                                <span class="font-mono font-semibold text-red-600" id="risk-of-ruin">0%</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Trading Statistics -->
+                    <div>
+                        <h4 class="text-lg font-semibold text-gray-700 mb-4">Trading Statistics</h4>
+                        <div class="space-y-4">
+                            <div class="flex justify-between items-center">
+                                <span class="text-sm text-gray-600">Average Trade</span>
+                                <span class="font-mono font-semibold text-blue-600" id="avg-trade">$0</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-sm text-gray-600">Average Win</span>
+                                <span class="font-mono font-semibold text-green-600" id="avg-win">$0</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-sm text-gray-600">Average Loss</span>
+                                <span class="font-mono font-semibold text-red-600" id="avg-loss">$0</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-sm text-gray-600">Largest Win</span>
+                                <span class="font-mono font-semibold text-yellow-600" id="largest-win">$0</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Performance Insights -->
+        <section class="mb-12">
+            <div class="glass-card rounded-xl p-8">
+                <h3 class="text-2xl font-semibold text-gray-800 mb-6">Performance Insights</h3>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div>
+                        <h4 class="text-lg font-semibold text-gray-700 mb-4">Strengths</h4>
+                        <div id="strengths-list" class="space-y-3">
+                            <!-- Populated by JavaScript -->
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <h4 class="text-lg font-semibold text-gray-700 mb-4">Areas for Improvement</h4>
+                        <div id="improvements-list" class="space-y-3">
+                            <!-- Populated by JavaScript -->
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-8 p-6 bg-gradient-to-r from-blue-50 to-purple-50 rounded-lg border border-blue-200">
+                    <h4 class="text-lg font-semibold text-blue-800 mb-3">🎯 Recommendations</h4>
+                    <div id="recommendations-list" class="space-y-2 text-blue-700">
+                        <!-- Populated by JavaScript -->
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-900 text-white py-8 mt-16">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+            <p class="text-gray-400">&copy; 2025 Trading Journal Pro. Professional trading analytics and risk management.</p>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="main.js"></script>
+    <script>
+        class AnalyticsManager {
+            constructor() {
+                this.currentPeriod = 'all';
+                this.charts = {};
+                this.init();
+            }
+            
+            init() {
+                this.bindEvents();
+                this.updateAnalytics();
+                this.initCharts();
+            }
+            
+            bindEvents() {
+                // Time filter buttons
+                document.querySelectorAll('.time-filter').forEach(btn => {
+                    btn.addEventListener('click', (e) => this.handleTimeFilter(e.target.dataset.period));
+                });
+                
+                // Export button
+                document.getElementById('export-analytics').addEventListener('click', () => this.exportAnalytics());
+            }
+            
+            handleTimeFilter(period) {
+                this.currentPeriod = period;
+                
+                // Update active button
+                document.querySelectorAll('.time-filter').forEach(btn => btn.classList.remove('active'));
+                document.querySelector(`[data-period="${period}"]`).classList.add('active');
+                
+                this.updateAnalytics();
+                this.updateCharts();
+            }
+            
+            getFilteredTrades() {
+                const trades = window.tradingJournal.trades.filter(t => t.outcome !== 'OPEN');
+                
+                if (this.currentPeriod === 'all') return trades;
+                
+                const now = new Date();
+                const filterDate = new Date();
+                
+                switch (this.currentPeriod) {
+                    case 'month':
+                        filterDate.setMonth(now.getMonth() - 1);
+                        break;
+                    case 'quarter':
+                        filterDate.setMonth(now.getMonth() - 3);
+                        break;
+                    case 'year':
+                        filterDate.setFullYear(now.getFullYear() - 1);
+                        break;
+                }
+                
+                return trades.filter(t => new Date(t.date) >= filterDate);
+            }
+            
+            updateAnalytics() {
+                const trades = this.getFilteredTrades();
+                const metrics = this.calculateAdvancedMetrics(trades);
+                
+                this.updateKeyMetrics(metrics);
+                this.updateAdvancedMetrics(metrics);
+                this.generateInsights(metrics);
+            }
+            
+            calculateAdvancedMetrics(trades) {
+                const totalTrades = trades.length;
+                if (totalTrades === 0) {
+                    return {
+                        totalTrades: 0,
+                        winRate: 0,
+                        profitFactor: 0,
+                        sharpeRatio: 0,
+                        maxDrawdown: 0,
+                        expectancy: 0,
+                        totalReturn: 0
+                    };
+                }
+                
+                const winningTrades = trades.filter(t => t.outcome === 'WIN');
+                const losingTrades = trades.filter(t => t.outcome === 'LOSS');
+                
+                const grossProfit = winningTrades.reduce((sum, t) => sum + Math.abs(t.profitLoss), 0);
+                const grossLoss = losingTrades.reduce((sum, t) => sum + Math.abs(t.profitLoss), 0);
+                const netProfit = grossProfit - grossLoss;
+                
+                const winRate = (winningTrades.length / totalTrades) * 100;
+                const profitFactor = grossLoss > 0 ? grossProfit / grossLoss : 0;
+                const avgWin = winningTrades.length > 0 ? grossProfit / winningTrades.length : 0;
+                const avgLoss = losingTrades.length > 0 ? grossLoss / losingTrades.length : 0;
+                const expectancy = (winRate / 100) * avgWin - ((100 - winRate) / 100) * avgLoss;
+                
+                // Calculate Sharpe Ratio (simplified)
+                const returns = trades.map(t => t.profitLoss / 10000); // Simplified return calculation
+                const avgReturn = returns.reduce((sum, r) => sum + r, 0) / returns.length;
+                const returnVariance = returns.reduce((sum, r) => sum + Math.pow(r - avgReturn, 2), 0) / returns.length;
+                const returnStdDev = Math.sqrt(returnVariance);
+                const sharpeRatio = returnStdDev > 0 ? avgReturn / returnStdDev : 0;
+                
+                // Calculate max drawdown
+                const drawdown = window.tradingJournal.calculateDrawdown();
+                
+                return {
+                    totalTrades,
+                    winningTrades: winningTrades.length,
+                    losingTrades: losingTrades.length,
+                    winRate,
+                    profitFactor,
+                    sharpeRatio,
+                    maxDrawdown: drawdown,
+                    expectancy,
+                    totalReturn: netProfit,
+                    grossProfit,
+                    grossLoss,
+                    avgWin,
+                    avgLoss,
+                    avgTrade: totalTrades > 0 ? netProfit / totalTrades : 0,
+                    largestWin: Math.max(...trades.map(t => t.profitLoss)),
+                    longTrades: trades.filter(t => t.position === 'BUY'),
+                    shortTrades: trades.filter(t => t.position === 'SELL')
+                };
+            }
+            
+            updateKeyMetrics(metrics) {
+                document.getElementById('total-return').textContent = `+${metrics.totalReturn.toFixed(2)}%`;
+                document.getElementById('sharpe-ratio').textContent = metrics.sharpeRatio.toFixed(2);
+                document.getElementById('max-drawdown').textContent = `${metrics.maxDrawdown.toFixed(2)}%`;
+                document.getElementById('expectancy').textContent = `$${metrics.expectancy.toFixed(2)}`;
+            }
+            
+            updateAdvancedMetrics(metrics) {
+                // Win Rate Analysis
+                document.getElementById('overall-winrate').textContent = `${metrics.winRate.toFixed(1)}%`;
+                
+                const longWinRate = metrics.longTrades.length > 0 ? 
+                    (metrics.longTrades.filter(t => t.outcome === 'WIN').length / metrics.longTrades.length) * 100 : 0;
+                document.getElementById('long-winrate').textContent = `${longWinRate.toFixed(1)}%`;
+                
+                const shortWinRate = metrics.shortTrades.length > 0 ? 
+                    (metrics.shortTrades.filter(t => t.outcome === 'WIN').length / metrics.shortTrades.length) * 100 : 0;
+                document.getElementById('short-winrate').textContent = `${shortWinRate.toFixed(1)}%`;
+                
+                // Risk Metrics
+                document.getElementById('profit-factor').textContent = metrics.profitFactor.toFixed(2);
+                document.getElementById('avg-risk-reward').textContent = `1:${metrics.profitFactor.toFixed(1)}`;
+                
+                // Trading Statistics
+                document.getElementById('avg-trade').textContent = `$${metrics.avgTrade.toFixed(2)}`;
+                document.getElementById('avg-win').textContent = `$${metrics.avgWin.toFixed(2)}`;
+                document.getElementById('avg-loss').textContent = `$${metrics.avgLoss.toFixed(2)}`;
+                document.getElementById('largest-win').textContent = `$${metrics.largestWin.toFixed(2)}`;
+            }
+            
+            generateInsights(metrics) {
+                const strengths = [];
+                const improvements = [];
+                const recommendations = [];
+                
+                // Analyze performance
+                if (metrics.winRate > 60) {
+                    strengths.push('High win rate indicates good trade selection');
+                } else if (metrics.winRate < 40) {
+                    improvements.push('Win rate is below 40% - review entry criteria');
+                }
+                
+                if (metrics.profitFactor > 1.75) {
+                    strengths.push('Excellent profit factor shows good risk management');
+                } else if (metrics.profitFactor < 1.25) {
+                    improvements.push('Profit factor needs improvement - consider better risk-reward ratios');
+                }
+                
+                if (metrics.expectancy > 0) {
+                    strengths.push('Positive expectancy indicates profitable strategy');
+                } else {
+                    improvements.push('Negative expectancy - strategy needs refinement');
+                }
+                
+                if (metrics.maxDrawdown < 15) {
+                    strengths.push('Low maximum drawdown shows good risk control');
+                } else if (metrics.maxDrawdown > 30) {
+                    improvements.push('High drawdown - reduce position sizes or improve stop losses');
+                }
+                
+                // Generate recommendations
+                if (metrics.winRate < 50 && metrics.profitFactor < 1.5) {
+                    recommendations.push('Focus on improving trade entry criteria and risk-reward ratios');
+                }
+                
+                if (metrics.avgLoss > metrics.avgWin * 2) {
+                    recommendations.push('Consider using tighter stop losses or reducing position sizes');
+                }
+                
+                if (metrics.totalTrades < 100) {
+                    recommendations.push('Continue tracking trades to build a larger sample size for analysis');
+                }
+                
+                recommendations.push('Regularly review and analyze your trading journal for patterns');
+                recommendations.push('Stick to your trading plan and avoid emotional decisions');
+                
+                this.updateInsights(strengths, improvements, recommendations);
+            }
+            
+            updateInsights(strengths, improvements, recommendations) {
+                const strengthsList = document.getElementById('strengths-list');
+                const improvementsList = document.getElementById('improvements-list');
+                const recommendationsList = document.getElementById('recommendations-list');
+                
+                strengthsList.innerHTML = strengths.length > 0 ? 
+                    strengths.map(s => `<div class="flex items-start space-x-2"><div class="w-2 h-2 bg-green-500 rounded-full mt-2"></div><span class="text-sm text-gray-700">${s}</span></div>`).join('') :
+                    '<div class="text-sm text-gray-500">No significant strengths identified yet</div>';
+                
+                improvementsList.innerHTML = improvements.length > 0 ?
+                    improvements.map(i => `<div class="flex items-start space-x-2"><div class="w-2 h-2 bg-red-500 rounded-full mt-2"></div><span class="text-sm text-gray-700">${i}</span></div>`).join('') :
+                    '<div class="text-sm text-gray-500">No major areas for improvement identified</div>';
+                
+                recommendationsList.innerHTML = recommendations.map(r => `<div class="text-sm">• ${r}</div>`).join('');
+            }
+            
+            initCharts() {
+                this.initEquityCurveChart();
+                this.initMonthlyPerformanceChart();
+                this.initTradeDistributionChart();
+                this.initPairPerformanceChart();
+                this.initRiskAnalysisChart();
+            }
+            
+            initEquityCurveChart() {
+                const chartElement = document.getElementById('equity-curve-chart');
+                this.charts.equityCurve = echarts.init(chartElement);
+                
+                const equityData = this.generateEquityCurveData();
+                
+                const option = {
+                    title: {
+                        text: 'Account Growth',
+                        textStyle: { color: '#1a2332', fontSize: 16 }
+                    },
+                    tooltip: {
+                        trigger: 'axis',
+                        formatter: function(params) {
+                            return `${params[0].axisValue}<br/>Balance: $${params[0].value}`;
+                        }
+                    },
+                    xAxis: {
+                        type: 'category',
+                        data: equityData.dates,
+                        axisLabel: { color: '#64748b' }
+                    },
+                    yAxis: {
+                        type: 'value',
+                        axisLabel: { 
+                            color: '#64748b',
+                            formatter: '${value}'
+                        }
+                    },
+                    series: [{
+                        data: equityData.balances,
+                        type: 'line',
+                        smooth: true,
+                        lineStyle: { color: '#d4af37', width: 3 },
+                        areaStyle: { 
+                            color: {
+                                type: 'linear',
+                                x: 0, y: 0, x2: 0, y2: 1,
+                                colorStops: [
+                                    { offset: 0, color: 'rgba(212, 175, 55, 0.3)' },
+                                    { offset: 1, color: 'rgba(212, 175, 55, 0.1)' }
+                                ]
+                            }
+                        }
+                    }],
+                    grid: {
+                        left: '3%',
+                        right: '4%',
+                        bottom: '3%',
+                        containLabel: true
+                    }
+                };
+                
+                this.charts.equityCurve.setOption(option);
+            }
+            
+            initMonthlyPerformanceChart() {
+                const chartElement = document.getElementById('monthly-performance-chart');
+                this.charts.monthlyPerformance = echarts.init(chartElement);
+                
+                const monthlyData = this.generateMonthlyPerformanceData();
+                
+                const option = {
+                    title: {
+                        text: 'Monthly P&L',
+                        textStyle: { color: '#1a2332', fontSize: 16 }
+                    },
+                    tooltip: {
+                        trigger: 'axis',
+                        formatter: function(params) {
+                            return `${params[0].axisValue}<br/>P&L: $${params[0].value}`;
+                        }
+                    },
+                    xAxis: {
+                        type: 'category',
+                        data: monthlyData.months,
+                        axisLabel: { color: '#64748b' }
+                    },
+                    yAxis: {
+                        type: 'value',
+                        axisLabel: { 
+                            color: '#64748b',
+                            formatter: '${value}'
+                        }
+                    },
+                    series: [{
+                        data: monthlyData.profits,
+                        type: 'bar',
+                        itemStyle: {
+                            color: function(params) {
+                                return params.value >= 0 ? '#10b981' : '#ef4444';
+                            }
+                        }
+                    }],
+                    grid: {
+                        left: '3%',
+                        right: '4%',
+                        bottom: '3%',
+                        containLabel: true
+                    }
+                };
+                
+                this.charts.monthlyPerformance.setOption(option);
+            }
+            
+            initTradeDistributionChart() {
+                const chartElement = document.getElementById('trade-distribution-chart');
+                this.charts.tradeDistribution = echarts.init(chartElement);
+                
+                const trades = this.getFilteredTrades();
+                const winCount = trades.filter(t => t.outcome === 'WIN').length;
+                const lossCount = trades.filter(t => t.outcome === 'LOSS').length;
+                const breakevenCount = trades.filter(t => t.outcome === 'BREAKEVEN').length;
+                
+                const option = {
+                    tooltip: {
+                        trigger: 'item',
+                        formatter: '{a} <br/>{b}: {c} ({d}%)'
+                    },
+                    series: [{
+                        name: 'Trades',
+                        type: 'pie',
+                        radius: ['40%', '70%'],
+                        data: [
+                            { value: winCount, name: 'Winning', itemStyle: { color: '#10b981' } },
+                            { value: lossCount, name: 'Losing', itemStyle: { color: '#ef4444' } },
+                            { value: breakevenCount, name: 'Breakeven', itemStyle: { color: '#64748b' } }
+                        ]
+                    }]
+                };
+                
+                this.charts.tradeDistribution.setOption(option);
+            }
+            
+            initPairPerformanceChart() {
+                const chartElement = document.getElementById('pair-performance-chart');
+                this.charts.pairPerformance = echarts.init(chartElement);
+                
+                const pairData = this.generatePairPerformanceData();
+                
+                const option = {
+                    tooltip: {
+                        trigger: 'axis',
+                        formatter: function(params) {
+                            return `${params[0].axisValue}<br/>P&L: $${params[0].value}`;
+                        }
+                    },
+                    xAxis: {
+                        type: 'category',
+                        data: pairData.pairs,
+                        axisLabel: { color: '#64748b', rotate: 45 }
+                    },
+                    yAxis: {
+                        type: 'value',
+                        axisLabel: { 
+                            color: '#64748b',
+                            formatter: '${value}'
+                        }
+                    },
+                    series: [{
+                        data: pairData.profits,
+                        type: 'bar',
+                        itemStyle: {
+                            color: function(params) {
+                                return params.value >= 0 ? '#10b981' : '#ef4444';
+                            }
+                        }
+                    }],
+                    grid: {
+                        left: '3%',
+                        right: '4%',
+                        bottom: '15%',
+                        containLabel: true
+                    }
+                };
+                
+                this.charts.pairPerformance.setOption(option);
+            }
+            
+            initRiskAnalysisChart() {
+                const chartElement = document.getElementById('risk-analysis-chart');
+                this.charts.riskAnalysis = echarts.init(chartElement);
+                
+                const riskData = this.generateRiskAnalysisData();
+                
+                const option = {
+                    tooltip: {
+                        trigger: 'item',
+                        formatter: '{a} <br/>{b}: {c}%'
+                    },
+                    series: [{
+                        name: 'Risk Level',
+                        type: 'pie',
+                        radius: '70%',
+                        data: [
+                            { value: riskData.lowRisk, name: 'Low Risk', itemStyle: { color: '#10b981' } },
+                            { value: riskData.mediumRisk, name: 'Medium Risk', itemStyle: { color: '#f59e0b' } },
+                            { value: riskData.highRisk, name: 'High Risk', itemStyle: { color: '#ef4444' } }
+                        ]
+                    }]
+                };
+                
+                this.charts.riskAnalysis.setOption(option);
+            }
+            
+            generateEquityCurveData() {
+                const trades = this.getFilteredTrades().sort((a, b) => new Date(a.date) - new Date(b.date));
+                let balance = window.tradingJournal.settings.accountBalance;
+                const data = { dates: [], balances: [balance] };
+                
+                data.dates.push(new Date().toLocaleDateString());
+                
+                trades.forEach(trade => {
+                    balance += trade.profitLoss;
+                    data.dates.push(new Date(trade.date).toLocaleDateString());
+                    data.balances.push(Math.round(balance * 100) / 100);
+                });
+                
+                return data;
+            }
+            
+            generateMonthlyPerformanceData() {
+                const trades = this.getFilteredTrades();
+                const monthlyData = {};
+                
+                trades.forEach(trade => {
+                    const month = new Date(trade.date).toISOString().slice(0, 7);
+                    if (!monthlyData[month]) {
+                        monthlyData[month] = 0;
+                    }
+                    monthlyData[month] += trade.profitLoss;
+                });
+                
+                const sortedMonths = Object.keys(monthlyData).sort();
+                return {
+                    months: sortedMonths,
+                    profits: sortedMonths.map(month => Math.round(monthlyData[month] * 100) / 100)
+                };
+            }
+            
+            generatePairPerformanceData() {
+                const trades = this.getFilteredTrades();
+                const pairData = {};
+                
+                trades.forEach(trade => {
+                    if (!pairData[trade.pair]) {
+                        pairData[trade.pair] = 0;
+                    }
+                    pairData[trade.pair] += trade.profitLoss;
+                });
+                
+                const sortedPairs = Object.keys(pairData).sort((a, b) => pairData[b] - pairData[a]);
+                return {
+                    pairs: sortedPairs.slice(0, 10), // Top 10 pairs
+                    profits: sortedPairs.slice(0, 10).map(pair => Math.round(pairData[pair] * 100) / 100)
+                };
+            }
+            
+            generateRiskAnalysisData() {
+                const trades = this.getFilteredTrades();
+                let lowRisk = 0, mediumRisk = 0, highRisk = 0;
+                
+                trades.forEach(trade => {
+                    const riskPercent = (Math.abs(trade.profitLoss) / window.tradingJournal.settings.accountBalance) * 100;
+                    if (riskPercent < 1) lowRisk++;
+                    else if (riskPercent < 3) mediumRisk++;
+                    else highRisk++;
+                });
+                
+                return { lowRisk, mediumRisk, highRisk };
+            }
+            
+            updateCharts() {
+                // Update all charts with new data
+                Object.values(this.charts).forEach(chart => {
+                    if (chart && chart.resize) {
+                        chart.resize();
+                    }
+                });
+                
+                this.initCharts(); // Reinitialize with new data
+            }
+            
+            exportAnalytics() {
+                const trades = this.getFilteredTrades();
+                const metrics = this.calculateAdvancedMetrics(trades);
+                
+                const report = {
+                    period: this.currentPeriod,
+                    generatedAt: new Date().toISOString(),
+                    metrics: metrics,
+                    totalTrades: trades.length,
+                    summary: {
+                        totalReturn: metrics.totalReturn,
+                        winRate: metrics.winRate,
+                        profitFactor: metrics.profitFactor,
+                        maxDrawdown: metrics.maxDrawdown
+                    }
+                };
+                
+                const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `trading-analytics-${this.currentPeriod}-${new Date().toISOString().split('T')[0]}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+            }
+        }
+        
+        // Initialize analytics when DOM is loaded
+        document.addEventListener('DOMContentLoaded', () => {
+            window.analyticsManager = new AnalyticsManager();
+            
+            // Animate metric cards
+            anime({
+                targets: '.metric-card',
+                translateY: [50, 0],
+                opacity: [0, 1],
+                delay: anime.stagger(100),
+                duration: 800,
+                easing: 'easeOutExpo'
+            });
+        });
+    </script>
+</body>
+</html>
